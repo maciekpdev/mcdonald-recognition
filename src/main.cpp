@@ -38,6 +38,11 @@ int main() {
     return -1;
   }
 
+  cv::Mat deglared;
+  cv::bilateralFilter(image, deglared, 9, 150, 75);
+  cv::imshow("Deglared", deglared);
+
+
   cv::Mat usredniajacy = gaussianBlur(image);
   cv::imshow("Usredniajacy", usredniajacy);
 
@@ -50,24 +55,13 @@ int main() {
   cv::Mat yellow_mask;
   cv::inRange(hsv, lower_yellow, upper_yellow, yellow_mask);
 
-  // --- maska szarego/białego (małe M na szkle) ---
-  // niska saturacja + wysoka jasność
-  cv::Scalar lower_gray(0, 0, 160);
-  cv::Scalar upper_gray(180, 60, 255);
-  cv::Mat gray_mask;
-  cv::inRange(hsv, lower_gray, upper_gray, gray_mask);
-
-  // --- połącz obie maski ---
-  cv::Mat combined_mask;
-  cv::bitwise_or(yellow_mask, gray_mask, combined_mask);
-
   // --- wyciągnij kanał V i zastosuj połączoną maskę ---
   std::vector<cv::Mat> hsv_channels;
   cv::split(hsv, hsv_channels);
   cv::Mat v_channel = hsv_channels[2];
 
   cv::Mat yellow_gray;
-  cv::bitwise_and(v_channel, v_channel, yellow_gray, combined_mask);
+  cv::bitwise_and(v_channel, v_channel, yellow_gray, yellow_mask);
 
   cv::Mat mcdonald_logo_binary;
   double thresh_val = cv::threshold(yellow_gray, mcdonald_logo_binary, 0, 255,
