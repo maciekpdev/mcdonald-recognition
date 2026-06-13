@@ -6,6 +6,16 @@ set(OpenCV_DIR C:/Users/macie/opencv/opencv/build)
 
 find_package(OpenCV REQUIRED)
 
-add_executable(${PROJECT_NAME} src/main.cpp)
+add_executable(mcdonald
+  src/main.cpp
+  src/invariants/moments/moments.cpp
+  src/invariants/extract_invariants.cpp
+  src/preprocessing/filters.cpp
+  src/selection/selection.cpp
+)
 
-target_link_libraries(${PROJECT_NAME} ${OpenCV_LIBS})
+target_include_directories(mcdonald PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_link_libraries(mcdonald ${OpenCV_LIBS})

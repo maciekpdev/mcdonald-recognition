@@ -1,0 +1,56 @@
+#include <opencv2/opencv.hpp>
+#include <algorithm>
+#include <cmath>
+
+cv::Mat applyKernel(const cv::Mat &I, const cv::Mat &kernel,
+                    const float norm_factor) {
+  CV_Assert(I.type() == CV_8UC3);
+  CV_Assert(kernel.type() == CV_32F);
+
+  int kRows = kernel.rows;
+  int kCols = kernel.cols;
+  int kCenterY = kRows / 2;
+  int kCenterX = kCols / 2;
+
+  cv::Mat output = I.clone();
+
+  for (int y = kCenterY; y < I.rows - kCenterY; y++) {
+    for (int x = kCenterX; x < I.cols - kCenterX; x++) {
+      cv::Vec3f sum(0, 0, 0);
+
+      for (int m = 0; m < kRows; m++) {
+        for (int n = 0; n < kCols; n++) {
+          int yy = y + (m - kCenterY);
+          int xx = x + (n - kCenterX);
+
+          cv::Vec3b pixel = I.at<cv::Vec3b>(yy, xx);
+          float kVal = kernel.at<float>(m, n);
+
+          for (int c = 0; c < 3; c++) {
+            sum[c] += (float)pixel[c] * (float)kVal;
+          }
+        }
+      }
+
+      cv::Vec3b &outPixel = output.at<cv::Vec3b>(y, x);
+
+      for (int c = 0; c < 3; c++) {
+        float value = (float)sum[c] * (float)norm_factor;
+        value = std::min(255, std::max(0, (int)std::abs(value)));
+        outPixel[c] = static_cast<uchar>(value);
+      }
+    }
+  }
+
+  return output;
+}
+
+cv::Mat gaussianBlur(const cv::Mat &I) {
+  cv::Mat kernel = (
+      cv::Mat_<float>(3, 3) <<
+      1, 2, 1,
+      2, 4, 2,
+      1, 2, 1
+  );
+  return applyKernel(I, kernel, 1.0f / 16.0f);
+}
