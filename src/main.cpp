@@ -7,8 +7,37 @@
 #include <selection/selection.hpp>
 #include <invariants/moments/moments.hpp>
 
+Invariants average_invariants(const std::vector<Invariants>& data)
+{
+    Invariants avg{};
+
+    if (data.empty()) return avg;
+
+    for (int i = 0; i < 7; i++) {
+        avg.M[i] = 0.0f;
+    }
+    avg.circularity = 0.0f;
+
+    for (const auto& inv : data) {
+        for (int i = 0; i < 7; i++) {
+            avg.M[i] += inv.M[i];
+        }
+        avg.circularity += inv.circularity;
+    }
+
+    float n = static_cast<float>(data.size());
+
+    for (int i = 0; i < 7; i++) {
+        avg.M[i] /= n;
+    }
+
+    avg.circularity /= n;
+
+    return avg;
+}
+
 int main() {
-  cv::Mat logo_image = cv::imread("../mcdonald-logo-5.jpg");
+  cv::Mat logo_image = cv::imread("../mcdonald-logo.jpg");
   Invariants template_inv;
   if (!logo_image.empty()) {
     cv::Mat logo_gray;
@@ -20,19 +49,35 @@ int main() {
     cv::imshow("Logo Binary", logo_binary);
 
     template_inv = extract_invariants(logo_binary);
-
-    std::cout << "\nTemplate moments (mcdonald-logo):\n";
-    std::cout << "M1: " << template_inv.M[0] << "\n";
-    std::cout << "M2: " << template_inv.M[1] << "\n";
-    std::cout << "M3: " << template_inv.M[2] << "\n";
-    std::cout << "M4: " << template_inv.M[3] << "\n";
-    std::cout << "M5: " << template_inv.M[4] << "\n";
-    std::cout << "M6: " << template_inv.M[5] << "\n";
-    std::cout << "M7: " << template_inv.M[6] << "\n";
-    std::cout << "Circularity: " << template_inv.circularity << "\n";
   }
 
-  cv::Mat image = cv::imread("../mcdonald_3.jpg");
+  cv::Mat logo_image2 = cv::imread("../mcdonald-logo-2.jpg");
+  Invariants template_inv2;
+  if (!logo_image2.empty()) {
+    cv::Mat logo_gray;
+    cv::cvtColor(logo_image2, logo_gray, cv::COLOR_BGR2GRAY);
+
+    cv::Mat logo_binary;
+    cv::threshold(logo_gray, logo_binary, 127, 255, cv::THRESH_BINARY);
+
+    cv::imshow("Logo Binary", logo_binary);
+
+    template_inv2 = extract_invariants(logo_binary);
+  }
+
+  template_inv = average_invariants({template_inv, template_inv2});
+
+  std::cout << "\nTemplate moments (mcdonald-logo):\n";
+  std::cout << "M1: " << template_inv.M[0] << "\n";
+  std::cout << "M2: " << template_inv.M[1] << "\n";
+  std::cout << "M3: " << template_inv.M[2] << "\n";
+  std::cout << "M4: " << template_inv.M[3] << "\n";
+  std::cout << "M5: " << template_inv.M[4] << "\n";
+  std::cout << "M6: " << template_inv.M[5] << "\n";
+  std::cout << "M7: " << template_inv.M[6] << "\n";
+  std::cout << "Circularity: " << template_inv.circularity << "\n";
+
+  cv::Mat image = cv::imread("../mcdonald_2.jpg");
   if (image.empty()) {
     std::cerr << "Nie można wczytać pliku graficznego!" << std::endl;
     return -1;
@@ -78,7 +123,7 @@ int main() {
   std::cout << "Znaleziono " << num_labels << " komponentow\n";
 
   const int img_area = image.rows * image.cols;
-  const int min_area = std::max(20, int(0.0003 * img_area));
+  const int min_area = std::max(20, int(0.001 * img_area));
   const int max_area = int(0.5 * img_area);
 
   cv::Mat overlay = image.clone();
@@ -118,26 +163,53 @@ int main() {
       cv::Mat compMask = mcdonald_logo_binary(roi);
 
       Invariants compInv = extract_invariants(compMask);
-      std::cout << "  L=" << c.label << "  circularity=" << compInv.circularity << "\n";
+      std::cout << "\nL=" << c.label << "  circularity=" << compInv.circularity << "\n";
 
       if (compInv.circularity < 0.05 || compInv.circularity > 0.18)
           continue;
 
       double dist = momentDistance(compInv.M, template_inv.M);
-      std::cout << "  L=" << c.label << "  dist=" << dist << "\n";
+      std::cout << "L=" << c.label << "  dist=" << dist << "\n";
       if (dist > THRESHOLD)
           continue;
 
       ++kept;
-      cv::rectangle(overlay, cv::Point(c.xmin, c.ymin), cv::Point(c.xmax, c.ymax),
+      cv::rectangle(overlay,
+                    cv::Point(c.xmin, c.ymin),
+                    cv::Point(c.xmax, c.ymax),
                     cv::Scalar(0, 255, 0), 2);
-      cv::circle(overlay, cv::Point(int(c.cx), int(c.cy)), 3,
+
+      cv::circle(overlay,
+                 cv::Point(int(c.cx), int(c.cy)),
+                 3,
                  cv::Scalar(0, 0, 255), -1);
 
-      std::cout << "  L=" << c.label << "  area=" << c.area
-                << "  bbox=" << c.bbox_w() << "x" << c.bbox_h()
-                << "  aspect=" << c.aspect() << "  fill=" << c.fill()
-                << "  dist=" << dist << "  circularity=" << compInv.circularity << "\n";
+      int baseLine = 0;
+      cv::Size textSize = cv::getTextSize(std::to_string(c.label),
+                                          cv::FONT_HERSHEY_SIMPLEX,
+                                          0.6,
+                                          2,
+                                          &baseLine);
+
+      cv::Point textOrg(c.xmin,
+                        std::max(0, c.ymin - 5));
+
+      cv::putText(overlay,
+                  std::to_string(c.label),
+                  textOrg,
+                  cv::FONT_HERSHEY_SIMPLEX,
+                  0.6,
+                  cv::Scalar(0, 255, 0),
+                  2);
+
+      std::cout << "Label " << c.label << " moments:\n";
+      std::cout << "M1: " << compInv.M[0] << "\n";
+      std::cout << "M2: " << compInv.M[1] << "\n";
+      std::cout << "M3: " << compInv.M[2] << "\n";
+      std::cout << "M4: " << compInv.M[3] << "\n";
+      std::cout << "M5: " << compInv.M[4] << "\n";
+      std::cout << "M6: " << compInv.M[5] << "\n";
+      std::cout << "M7: " << compInv.M[6] << "\n";
   }
 
   cv::Mat label_vis = colorizeLabels(labels, num_labels);
