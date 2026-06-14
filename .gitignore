@@ -76,3 +76,6 @@ Testing/
 *.bmp
 *.tiff
 *.svg
+
+# macOS Finder
+.DS_Store

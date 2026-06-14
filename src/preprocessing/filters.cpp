@@ -54,3 +54,23 @@ cv::Mat gaussianBlur(const cv::Mat &I) {
   );
   return applyKernel(I, kernel, 1.0f / 16.0f);
 }
+
+cv::Mat applyMask(const cv::Mat &src, const cv::Mat &mask) {
+  CV_Assert(src.type() == CV_8UC1);
+  CV_Assert(mask.type() == CV_8UC1);
+  CV_Assert(mask.rows == src.rows && mask.cols == src.cols);
+
+  cv::Mat dst(src.rows, src.cols, CV_8UC1);
+
+  for (int i = 0; i < src.rows; i++) {
+    const uchar *row_src = src.ptr<uchar>(i);
+    const uchar *row_mask = mask.ptr<uchar>(i);
+    uchar *row_dst = dst.ptr<uchar>(i);
+
+    for (int j = 0; j < src.cols; j++) {
+      row_dst[j] = (row_mask[j] != 0) ? row_src[j] : 0;
+    }
+  }
+
+  return dst;
+}

@@ -1,116 +1,113 @@
 #include <algorithm>
-#include <condition_variable>
-#include <invariants/extract_invariants.hpp>
+
+#include <invariants/invariants.hpp>
 #include <iostream>
 #include <opencv2/opencv.hpp>
 #include <preprocessing/filters.hpp>
+#include <preprocessing/threshold.hpp>
+#include <preprocessing/split.hpp>
 #include <selection/selection.hpp>
 #include <invariants/moments/moments.hpp>
 
-Invariants average_invariants(const std::vector<Invariants>& data)
-{
-    Invariants avg{};
+cv::Mat inRange(const cv::Mat& src, const cv::Scalar& lowerb, const cv::Scalar& upperb) {
+    CV_Assert(src.type() == CV_8UC3);
 
-    if (data.empty()) return avg;
+    cv::Mat mask(src.rows, src.cols, CV_8UC1);
 
-    for (int i = 0; i < 7; i++) {
-        avg.M[i] = 0.0f;
-    }
-    avg.circularity = 0.0f;
+    for (int r = 0; r < src.rows; ++r) {
+        const cv::Vec3b* srcRow = src.ptr<cv::Vec3b>(r);
+        uchar* maskRow = mask.ptr<uchar>(r);
 
-    for (const auto& inv : data) {
-        for (int i = 0; i < 7; i++) {
-            avg.M[i] += inv.M[i];
+        for (int c = 0; c < src.cols; ++c) {
+            const cv::Vec3b& px = srcRow[c];
+            bool inBounds = true;
+            for (int ch = 0; ch < 3; ++ch) {
+                if (px[ch] < lowerb[ch] || px[ch] > upperb[ch]) {
+                    inBounds = false;
+                    break;
+                }
+            }
+            maskRow[c] = inBounds ? 255 : 0;
         }
-        avg.circularity += inv.circularity;
+    }
+    return mask;
+}
+
+void drawRectangle(cv::Mat& img,
+                   cv::Point pt1,
+                   cv::Point pt2,
+                   cv::Scalar color,
+                   int thickness = 1)
+{
+    if (thickness == -1) {
+        // Filled rectangle
+        for (int y = pt1.y; y <= pt2.y; ++y) {
+            if (y < 0 || y >= img.rows) continue;
+            cv::Vec3b* row = img.ptr<cv::Vec3b>(y);
+            for (int x = pt1.x; x <= pt2.x; ++x) {
+                if (x < 0 || x >= img.cols) continue;
+                row[x] = cv::Vec3b((uchar)color[0], (uchar)color[1], (uchar)color[2]);
+            }
+        }
+        return;
     }
 
-    float n = static_cast<float>(data.size());
+    // Draw 4 sides as thick lines
+    // Clamp helper
+    auto setPixel = [&](int x, int y) {
+        if (x >= 0 && x < img.cols && y >= 0 && y < img.rows) {
+            img.at<cv::Vec3b>(y, x) = cv::Vec3b(
+                (uchar)color[0], (uchar)color[1], (uchar)color[2]);
+        }
+    };
 
-    for (int i = 0; i < 7; i++) {
-        avg.M[i] /= n;
-    }
+    auto drawHLine = [&](int y, int x1, int x2) {
+        for (int t = 0; t < thickness; ++t) {
+            for (int x = x1; x <= x2; ++x)
+                setPixel(x, y + t);
+        }
+    };
 
-    avg.circularity /= n;
+    auto drawVLine = [&](int x, int y1, int y2) {
+        for (int t = 0; t < thickness; ++t) {
+            for (int y = y1; y <= y2; ++y)
+                setPixel(x + t, y);
+        }
+    };
 
-    return avg;
+    drawHLine(pt1.y, pt1.x, pt2.x);
+    drawHLine(pt2.y - thickness + 1, pt1.x, pt2.x);
+    drawVLine(pt1.x, pt1.y, pt2.y);
+    drawVLine(pt2.x - thickness + 1, pt1.y, pt2.y);
 }
 
 int main() {
-  cv::Mat logo_image = cv::imread("../mcdonald-logo.jpg");
-  Invariants template_inv;
-  if (!logo_image.empty()) {
-    cv::Mat logo_gray;
-    cv::cvtColor(logo_image, logo_gray, cv::COLOR_BGR2GRAY);
-
-    cv::Mat logo_binary;
-    cv::threshold(logo_gray, logo_binary, 127, 255, cv::THRESH_BINARY);
-
-    cv::imshow("Logo Binary", logo_binary);
-
-    template_inv = extract_invariants(logo_binary);
-  }
-
-  cv::Mat logo_image2 = cv::imread("../mcdonald-logo-2.jpg");
-  Invariants template_inv2;
-  if (!logo_image2.empty()) {
-    cv::Mat logo_gray;
-    cv::cvtColor(logo_image2, logo_gray, cv::COLOR_BGR2GRAY);
-
-    cv::Mat logo_binary;
-    cv::threshold(logo_gray, logo_binary, 127, 255, cv::THRESH_BINARY);
-
-    cv::imshow("Logo Binary", logo_binary);
-
-    template_inv2 = extract_invariants(logo_binary);
-  }
-
+  Invariants template_inv = extract_template_invariants("../mcdonald-logo.jpg");
+  Invariants template_inv2 = extract_template_invariants("../mcdonald-logo-2.jpg");
   template_inv = average_invariants({template_inv, template_inv2});
 
-  std::cout << "\nTemplate moments (mcdonald-logo):\n";
-  std::cout << "M1: " << template_inv.M[0] << "\n";
-  std::cout << "M2: " << template_inv.M[1] << "\n";
-  std::cout << "M3: " << template_inv.M[2] << "\n";
-  std::cout << "M4: " << template_inv.M[3] << "\n";
-  std::cout << "M5: " << template_inv.M[4] << "\n";
-  std::cout << "M6: " << template_inv.M[5] << "\n";
-  std::cout << "M7: " << template_inv.M[6] << "\n";
-  std::cout << "Circularity: " << template_inv.circularity << "\n";
-
-  cv::Mat image = cv::imread("../mcdonald_2.jpg");
+  cv::Mat image = cv::imread("../mcdonald_3.jpg");
   if (image.empty()) {
     std::cerr << "Nie można wczytać pliku graficznego!" << std::endl;
     return -1;
   }
 
-  cv::Mat deglared;
-  cv::bilateralFilter(image, deglared, 9, 150, 75);
-  cv::imshow("Deglared", deglared);
-
-
   cv::Mat usredniajacy = gaussianBlur(image);
-  cv::imshow("Usredniajacy", usredniajacy);
 
   cv::Mat hsv;
   cv::cvtColor(image, hsv, cv::COLOR_BGR2HSV);
 
-  // --- maska żółtego ---
   cv::Scalar lower_yellow(15, 100, 50);
   cv::Scalar upper_yellow(30, 255, 255);
-  cv::Mat yellow_mask;
-  cv::inRange(hsv, lower_yellow, upper_yellow, yellow_mask);
+  cv::Mat yellow_mask = inRange(hsv, lower_yellow, upper_yellow);
 
-  // --- wyciągnij kanał V i zastosuj połączoną maskę ---
-  std::vector<cv::Mat> hsv_channels;
-  cv::split(hsv, hsv_channels);
+  std::vector<cv::Mat> hsv_channels = split(hsv);
   cv::Mat v_channel = hsv_channels[2];
 
-  cv::Mat yellow_gray;
-  cv::bitwise_and(v_channel, v_channel, yellow_gray, yellow_mask);
+  cv::Mat yellow_gray = applyMask(v_channel, yellow_mask);
 
   cv::Mat mcdonald_logo_binary;
-  double thresh_val = cv::threshold(yellow_gray, mcdonald_logo_binary, 0, 255,
-                                    cv::THRESH_BINARY | cv::THRESH_OTSU);
+  double thresh_val = otsuThreshold(yellow_gray, mcdonald_logo_binary);
 
   std::cout << "Optymalny próg jasności Otsu wyniósł: " << thresh_val
             << std::endl;
@@ -128,26 +125,6 @@ int main() {
 
   cv::Mat overlay = image.clone();
   int kept = 0;
-  // for (int i = 1; i <= num_labels; ++i) {
-  //   const auto &c = comps[i];
-  //   // if (c.area < min_area || c.area > max_area)
-  //   //   continue;
-  //   // if (c.aspect() < 0.5 || c.aspect() > 2.0)
-  //   //   continue;
-  //   // if (c.fill() < 0.30 || c.fill() > 0.95)
-  //   //   continue;
-
-  //   ++kept;
-  //   cv::rectangle(overlay, cv::Point(c.xmin, c.ymin), cv::Point(c.xmax, c.ymax),
-  //                 cv::Scalar(0, 255, 0), 2);
-  //   cv::circle(overlay, cv::Point(int(c.cx), int(c.cy)), 3,
-  //              cv::Scalar(0, 0, 255), -1);
-
-  //   std::cout << "  L=" << c.label << "  area=" << c.area
-  //             << "  bbox=" << c.bbox_w() << "x" << c.bbox_h()
-  //             << "  aspect=" << c.aspect() << "  fill=" << c.fill() << "\n";
-  // }
-  // std::cout << "Po filtracji zostalo " << kept << " kandydatow na logo M\n";
 
   const double THRESHOLD = 2.5;
   for (int i = 1; i <= num_labels; ++i) {
@@ -176,15 +153,10 @@ int main() {
           continue;
 
       ++kept;
-      cv::rectangle(overlay,
+      drawRectangle(overlay,
                     cv::Point(c.xmin, c.ymin),
                     cv::Point(c.xmax, c.ymax),
-                    cv::Scalar(0, 255, 0), 2);
-
-      cv::circle(overlay,
-                 cv::Point(int(c.cx), int(c.cy)),
-                 3,
-                 cv::Scalar(0, 0, 255), -1);
+                    cv::Scalar(0, 0, 255), 3);
 
       int baseLine = 0;
       cv::Size textSize = cv::getTextSize(std::to_string(c.label),
@@ -192,7 +164,6 @@ int main() {
                                           0.6,
                                           2,
                                           &baseLine);
-
       cv::Point textOrg(c.xmin,
                         std::max(0, c.ymin - 5));
 
@@ -201,9 +172,8 @@ int main() {
                   textOrg,
                   cv::FONT_HERSHEY_SIMPLEX,
                   0.6,
-                  cv::Scalar(0, 255, 0),
+                  cv::Scalar(0, 0, 255),
                   2);
-
       std::cout << "Label " << c.label << " moments:\n";
       std::cout << "M1: " << compInv.M[0] << "\n";
       std::cout << "M2: " << compInv.M[1] << "\n";
