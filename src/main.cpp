@@ -149,7 +149,7 @@ int main() {
   // }
   // std::cout << "Po filtracji zostalo " << kept << " kandydatow na logo M\n";
 
-  const double THRESHOLD = 6.0;
+  const double THRESHOLD = 2.5;
   for (int i = 1; i <= num_labels; ++i) {
       const auto &c = comps[i];
       if (c.area < min_area || c.area > max_area)
@@ -165,7 +165,9 @@ int main() {
       Invariants compInv = extract_invariants(compMask);
       std::cout << "\nL=" << c.label << "  circularity=" << compInv.circularity << "\n";
 
-      if (compInv.circularity < 0.05 || compInv.circularity > 0.18)
+      const double CIRC_BAND = 0.035;
+      std::cout << "  circ_diff=" << std::fabs(compInv.circularity - template_inv.circularity) << "\n";
+      if (std::fabs(compInv.circularity - template_inv.circularity) > CIRC_BAND)
           continue;
 
       double dist = momentDistance(compInv.M, template_inv.M);

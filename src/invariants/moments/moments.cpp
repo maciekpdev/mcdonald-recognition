@@ -206,11 +206,12 @@ float calculate_M7(const cv::Mat& I) {
 }
 
 double momentDistance(const float a[7], const float b[7]) {
+    static const double w[4] = {1.0, 1.0, 0.8, 0.6};
     double dist = 0.0;
-    for (int i = 0; i < 7; ++i) {
+    for (int i = 0; i < 4; ++i) {
         if (a[i] == 0 || b[i] == 0) continue;
         double diff = std::log(std::abs(a[i])) - std::log(std::abs(b[i]));
-        dist += diff * diff;
+        dist += w[i] * diff * diff;
     }
     return std::sqrt(dist);
 }
