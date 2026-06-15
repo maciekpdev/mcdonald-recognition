@@ -82,15 +82,15 @@ int main() {
       cv::imshow("Colored segments " + std::to_string(j), coloredLabels);
 
       cv::Mat overlay = image.clone();
-      int kept = 0;
+      int classifiedCount = 0;
 
       for (int i = 1; i <= num_labels; ++i) {
           if (classify_mcdonald_logo(overlay, comps[i], template_inv, mcdonald_logo_binary)) {
-              kept++;
+              classifiedCount++;
           }
       }
 
-      std::cout << "Classified " << kept << " out of " << num_labels << " components\n";
+      std::cout << "Classified " << classifiedCount << " out of " << num_labels << " components\n";
 
       cv::imshow("Classified logos " + std::to_string(j), overlay);
 
