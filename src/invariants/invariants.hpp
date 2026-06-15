@@ -10,6 +10,6 @@ struct Invariants {
 
 Invariants extract_invariants(const cv::Mat& binary);
 
-Invariants extract_template_invariants(const std::string& path);
+Invariants extract_template_invariants(const cv::Mat& logo_image);
 
 Invariants average_invariants(const std::vector<Invariants>& data);

@@ -8,9 +8,11 @@ find_package(OpenCV REQUIRED)
 
 add_executable(mcdonald
   src/main.cpp
+  src/classification/classify.cpp
   src/invariants/moments/moments.cpp
   src/invariants/invariants.cpp
   src/preprocessing/filters.cpp
+  src/preprocessing/inRange.cpp
   src/preprocessing/split.cpp
   src/preprocessing/threshold.cpp
   src/selection/selection.cpp

@@ -18,17 +18,14 @@ Invariants extract_invariants(const cv::Mat& binary) {
     return invariants;
 }
 
-Invariants extract_template_invariants(const std::string& path) {
+Invariants extract_template_invariants(const cv::Mat& logo_image) {
     Invariants invariants;
 
-    cv::Mat logo_image = cv::imread(path);
     if (!logo_image.empty()) {
         cv::Mat logo_gray;
         cv::cvtColor(logo_image, logo_gray, cv::COLOR_BGR2GRAY);
 
         cv::Mat logo_binary = threshold(logo_gray, 127);
-
-        cv::imshow("Logo Binary", logo_binary);
 
         invariants = extract_invariants(logo_binary);
     }
