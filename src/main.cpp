@@ -53,10 +53,12 @@ int main() {
         return -1;
       }
 
-      cv::Mat blurred = gaussianBlur(image);
+      //cv::Mat blurred = gaussianBlur(image);
+      cv::Mat sobeled = sobel(image);
+      cv::imshw
 
       cv::Mat hsv;
-      cv::cvtColor(blurred, hsv, cv::COLOR_BGR2HSV);
+      cv::cvtColor(image, hsv, cv::COLOR_BGR2HSV);
 
       cv::Scalar lower_yellow(15, 100, 50);
       cv::Scalar upper_yellow(30, 255, 255);

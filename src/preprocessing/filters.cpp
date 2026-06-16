@@ -74,3 +74,52 @@ cv::Mat applyMask(const cv::Mat &src, const cv::Mat &mask) {
 
   return dst;
 }
+
+cv::Mat sobelX(const cv::Mat &I) {
+  cv::Mat kernel = (
+      cv::Mat_<float>(3, 3) <<
+      -1, 0, 1,
+      -2, 0, 2,
+      -1, 0, 1
+  );
+
+  return applyKernel(I, kernel, 1.0f);
+}
+
+cv::Mat sobelY(const cv::Mat &I) {
+  cv::Mat kernel = (
+      cv::Mat_<float>(3, 3) <<
+      -1, -2, -1,
+      0, 0, 0,
+      1, 2, 1
+  );
+
+  return applyKernel(I, kernel);
+}
+
+cv::Mat magnitude(const cv::Mat& gx, const cv::Mat& gy) {
+    CV_Assert(gx.size() == gy.size());
+    CV_Assert(gx.type() == CV_32F);
+    CV_Assert(gy.type() == CV_32F);
+
+    cv::Mat result(gx.rows, gx.cols, CV_32F);
+
+    for (int y = 0; y < gx.rows; ++y) {
+        for (int x = 0; x < gx.cols; ++x) {
+            float dx = gx.at<float>(y, x);
+            float dy = gy.at<float>(y, x);
+
+            result.at<float>(y, x) =
+                std::sqrt(dx * dx + dy * dy);
+        }
+    }
+
+    return result;
+}
+
+cv::Mat sobel(const cv::Mat &I) {
+  cv::Mat gx = sobelX(I);
+  cv::Mat gy = sobelY(I);
+
+  return magnitude(gx, gy);
+}
